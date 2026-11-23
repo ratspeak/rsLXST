@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scope": "Adapted Codec2 and all registry third-party normal/build dependencies reachable from rsLXST workspace members across declared targets; dev-only and first-party path packages are excluded.",
-  "cargoLockSha256": "ce5a11b52a7c3d39e944b8dfc48831c6793e42e8e0f04c1d35c9efafbcf6e15d",
+  "cargoLockSha256": "342fb4e2ee56614e292b839334f5726ac7f831d138e8043272567d5ed0a2dd25",
   "packages": [
     {
       "name": "aes",
@@ -553,6 +553,13 @@
       "name": "objc2-encode",
       "version": "4.1.0",
       "license": "MIT",
+      "repository": "https://github.com/madsmtm/objc2",
+      "source": "registry+https://github.com/rust-lang/crates.io-index"
+    },
+    {
+      "name": "objc2-exception-helper",
+      "version": "0.1.1",
+      "license": "Zlib OR Apache-2.0 OR MIT",
       "repository": "https://github.com/madsmtm/objc2",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
