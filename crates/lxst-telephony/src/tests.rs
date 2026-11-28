@@ -717,6 +717,151 @@ fn blocked_or_busy_incoming_call_sends_busy_and_tears_down() {
     );
 }
 
+/// An answered incoming call from `remote` on `link_id`.
+fn established_incoming(core: &mut TelephonyRuntimeCore, link_id: LinkId, remote: IdentityHash) {
+    core.incoming_link_established(link_id);
+    core.caller_identified(link_id, remote).unwrap();
+    core.answer_active(link_id).unwrap();
+}
+
+/// Twenty silent Opus frames, as a muted Python peer still sends.
+fn muted_frames(core: &mut TelephonyRuntimeCore, link_id: LinkId) {
+    let profile = Profile::DEFAULT;
+    let mut encoder = OpusEncoderState::new(profile).unwrap();
+    let silence = RawAudioFrame::new(
+        profile.channels(),
+        vec![0.0; profile.sample_frames_per_packet() * usize::from(profile.channels())],
+    )
+    .unwrap();
+    let frame = encoder.encode_frame(&silence).unwrap();
+    core.accept_lxst_plaintext(link_id, &LxstPacket::frame(frame).encode().unwrap())
+        .unwrap();
+}
+
+fn busy_and_teardown(link_id: LinkId) -> Vec<TelephonyCommand> {
+    vec![
+        TelephonyCommand::SendSignal {
+            link_id,
+            signal: Signal::from(SignallingStatus::Busy),
+        },
+        TelephonyCommand::TeardownLink { link_id },
+    ]
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_same_caller_replaces_a_call_that_has_gone_silent() {
+    let mut core = TelephonyRuntimeCore::new();
+    let (old, new, remote) = (link(0x51), link(0x52), identity(0x50));
+    established_incoming(&mut core, old, remote);
+    muted_frames(&mut core, old);
+    tokio::time::advance(TELEPHONY_SILENT_CALL_REPLACE_AFTER).await;
+
+    assert_eq!(
+        core.incoming_link_established(new),
+        vec![TelephonyCommand::SendSignal {
+            link_id: new,
+            signal: Signal::from(SignallingStatus::Available),
+        }]
+    );
+    assert_eq!(
+        core.caller_identified(new, remote).unwrap(),
+        vec![
+            TelephonyCommand::TeardownLink { link_id: old },
+            TelephonyCommand::StopAudioPipelines { link_id: old },
+            TelephonyCommand::CallTerminated {
+                link_id: old,
+                reason: None,
+            },
+            TelephonyCommand::ResetDialingPipelines { link_id: new },
+            TelephonyCommand::SendSignal {
+                link_id: new,
+                signal: Signal::from(SignallingStatus::Ringing),
+            },
+            TelephonyCommand::RingIncomingCall {
+                link_id: new,
+                remote_identity: remote,
+            },
+        ]
+    );
+    let active = core.active_call().unwrap();
+    assert_eq!(active.link_id, new);
+    assert_eq!(active.call.status(), SignallingStatus::Ringing);
+    assert!(
+        core.link_closed(old).is_empty(),
+        "the old link's close ends nothing"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_call_still_receiving_keeps_the_line_busy_for_its_own_caller() {
+    let mut core = TelephonyRuntimeCore::new();
+    let (old, new, remote) = (link(0x61), link(0x62), identity(0x60));
+    established_incoming(&mut core, old, remote);
+    for _ in 0..10 {
+        tokio::time::advance(Duration::from_secs(1)).await;
+        muted_frames(&mut core, old);
+    }
+
+    assert_eq!(core.incoming_link_established(new), busy_and_teardown(new));
+    assert_eq!(core.pending_link_count(), 0);
+    assert_eq!(core.active_call().unwrap().link_id, old);
+
+    // Admitted while silent, refused once frames arrive again before identify.
+    tokio::time::advance(TELEPHONY_SILENT_CALL_REPLACE_AFTER).await;
+    core.incoming_link_established(new);
+    muted_frames(&mut core, old);
+    assert_eq!(
+        core.caller_identified(new, remote).unwrap(),
+        busy_and_teardown(new)
+    );
+    assert_eq!(core.active_call().unwrap().link_id, old);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_silent_call_keeps_the_line_busy_for_anyone_else() {
+    let mut core = TelephonyRuntimeCore::new();
+    let (old, new, remote) = (link(0x71), link(0x72), identity(0x70));
+    established_incoming(&mut core, old, remote);
+    tokio::time::advance(TELEPHONY_SILENT_CALL_REPLACE_AFTER).await;
+
+    core.incoming_link_established(new);
+    assert_eq!(
+        core.caller_identified(new, identity(0x7F)).unwrap(),
+        busy_and_teardown(new)
+    );
+    // Nor for its own caller once blocked.
+    core.set_access_policy(CallerAccessPolicy {
+        allowed: CallerAllowPolicy::All,
+        blocked: vec![remote],
+    });
+    core.incoming_link_established(new);
+    assert_eq!(
+        core.caller_identified(new, remote).unwrap(),
+        busy_and_teardown(new)
+    );
+    assert_eq!(core.active_call().unwrap().link_id, old);
+    assert_eq!(
+        core.active_call().unwrap().call.status(),
+        SignallingStatus::Established
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_an_established_call_gives_way_to_its_caller() {
+    let mut core = TelephonyRuntimeCore::new();
+    let (ringing, new, remote) = (link(0x81), link(0x82), identity(0x80));
+    core.incoming_link_established(ringing);
+    core.caller_identified(ringing, remote).unwrap();
+    tokio::time::advance(TELEPHONY_SILENT_CALL_REPLACE_AFTER).await;
+    assert_eq!(core.incoming_link_established(new), busy_and_teardown(new));
+
+    let mut core = TelephonyRuntimeCore::new();
+    established_incoming(&mut core, ringing, remote);
+    core.set_external_busy(true);
+    tokio::time::advance(TELEPHONY_SILENT_CALL_REPLACE_AFTER).await;
+    assert_eq!(core.incoming_link_established(new), busy_and_teardown(new));
+}
+
 #[test]
 fn outgoing_signalling_from_lxst_packets_drives_call_setup() {
     let mut core = TelephonyRuntimeCore::new();

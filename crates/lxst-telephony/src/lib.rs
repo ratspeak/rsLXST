@@ -58,6 +58,11 @@ pub const TELEPHONY_WAIT_TIME: Duration = Duration::from_secs(70);
 pub const TELEPHONY_RING_TIME: Duration = Duration::from_secs(60);
 /// Housekeeping cadence with no call activity; link events still wake the service at once.
 const TELEPHONY_IDLE_POLL_INTERVAL: Duration = Duration::from_secs(1);
+/// An established call that has received nothing this long gives way to a new
+/// call from the same caller, whose end of it must be gone: a live peer sends
+/// frames even muted (Python mixes at gain 0), and its line is busy while the
+/// call lasts. Local policy; Python keeps the call until its link closes.
+pub const TELEPHONY_SILENT_CALL_REPLACE_AFTER: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -394,6 +399,8 @@ pub struct TelephonyRuntimeCore {
     pending_links: HashSet<LinkId>,
     ingress: HashMap<LinkId, LxstLinkIngress>,
     active_call: Option<ActiveCall>,
+    /// When the active call last received anything, keyed by its link.
+    last_inbound: Option<(LinkId, Instant)>,
 }
 
 impl TelephonyRuntimeCore {
@@ -462,9 +469,31 @@ impl TelephonyRuntimeCore {
         }
     }
 
+    /// An established call that may give way to its own caller calling again:
+    /// nothing received for [`TELEPHONY_SILENT_CALL_REPLACE_AFTER`].
+    fn silent_established_call(&self) -> Option<&ActiveCall> {
+        let active = self.active_call.as_ref()?;
+        let quiet_since = self
+            .last_inbound
+            .filter(|(link_id, _)| *link_id == active.link_id)
+            .map(|(_, at)| at)?;
+        (!self.external_busy
+            && !self.dialling
+            && active.call.status() == SignallingStatus::Established
+            && quiet_since.elapsed() >= TELEPHONY_SILENT_CALL_REPLACE_AFTER)
+            .then_some(active)
+    }
+
+    fn set_active_call(&mut self, active: ActiveCall) {
+        self.last_inbound = Some((active.link_id, Instant::now()));
+        self.active_call = Some(active);
+    }
+
     pub fn incoming_link_established(&mut self, link_id: LinkId) -> Vec<TelephonyCommand> {
-        let actions = TelephonyCall::incoming_link_established(self.line_busy());
-        if !self.line_busy() {
+        // A silent call's caller may be calling again; who it is decides at identify.
+        let busy = self.line_busy() && self.silent_established_call().is_none();
+        let actions = TelephonyCall::incoming_link_established(busy);
+        if !busy {
             self.pending_links.insert(link_id);
             self.ingress.entry(link_id).or_default();
         }
@@ -482,6 +511,14 @@ impl TelephonyRuntimeCore {
         }
 
         let allowed = self.access.is_allowed(&remote_identity);
+        let mut commands = Vec::new();
+        if allowed
+            && self
+                .silent_established_call()
+                .is_some_and(|active| active.remote_identity == remote_identity)
+        {
+            commands = self.terminate_active(false, None)?;
+        }
         let busy = self.line_busy();
         let mut call = TelephonyCall::incoming();
         let actions = call.caller_identified(busy, allowed);
@@ -493,13 +530,14 @@ impl TelephonyRuntimeCore {
         }
 
         self.pending_links.remove(&link_id);
-        self.active_call = Some(ActiveCall {
+        self.set_active_call(ActiveCall {
             link_id,
             remote_identity,
             call,
         });
 
-        Ok(self.commands_from_actions(link_id, Some(remote_identity), actions))
+        commands.extend(self.commands_from_actions(link_id, Some(remote_identity), actions));
+        Ok(commands)
     }
 
     pub fn start_outgoing_call(
@@ -523,7 +561,7 @@ impl TelephonyRuntimeCore {
         }
 
         self.ingress.entry(link_id).or_default();
-        self.active_call = Some(ActiveCall {
+        self.set_active_call(ActiveCall {
             link_id,
             remote_identity,
             call: TelephonyCall::outgoing_with_mode(profile, mode),
@@ -698,6 +736,9 @@ impl TelephonyRuntimeCore {
     ) -> Result<TelephonyStep, Error> {
         let ingress = self.ingress.get_mut(&link_id).ok_or(Error::UnknownLink)?;
         let inbound = ingress.accept_plaintext(link_id, payload)?;
+        if let Some(heard) = self.last_inbound.as_mut().filter(|(id, _)| *id == link_id) {
+            heard.1 = Instant::now();
+        }
         let mut commands = Vec::new();
 
         for signal in inbound.packet.signals.clone() {

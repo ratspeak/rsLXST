@@ -381,6 +381,7 @@ pub const lxst_telephony::TELEPHONY_ANNOUNCE_INTERVAL: core::time::Duration
 pub const lxst_telephony::TELEPHONY_CONNECT_TIME: core::time::Duration
 pub const lxst_telephony::TELEPHONY_JOB_INTERVAL: core::time::Duration
 pub const lxst_telephony::TELEPHONY_RING_TIME: core::time::Duration
+pub const lxst_telephony::TELEPHONY_SILENT_CALL_REPLACE_AFTER: core::time::Duration
 pub const lxst_telephony::TELEPHONY_STARTUP_ANNOUNCE_RETRIES: u8
 pub const lxst_telephony::TELEPHONY_STARTUP_ANNOUNCE_RETRY_INTERVAL: core::time::Duration
 pub const lxst_telephony::TELEPHONY_WAIT_TIME: core::time::Duration
