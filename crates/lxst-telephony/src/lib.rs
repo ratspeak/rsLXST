@@ -604,6 +604,20 @@ impl TelephonyRuntimeCore {
         self.terminate_active(ring_timeout, None)
     }
 
+    /// [`Self::hangup_active`] only while `expected_link_id` carries the active
+    /// call, so a hang-up meant for one call can never end another.
+    pub fn hangup_exact(
+        &mut self,
+        expected_link_id: LinkId,
+        ring_timeout: bool,
+    ) -> Result<Vec<TelephonyCommand>, Error> {
+        let active = self.active_call.as_ref().ok_or(Error::NoActiveCall)?;
+        if active.link_id != expected_link_id {
+            return Err(Error::WrongActiveLink);
+        }
+        self.terminate_active(ring_timeout, None)
+    }
+
     fn terminate_active(
         &mut self,
         ring_timeout: bool,
@@ -849,6 +863,13 @@ pub enum TelephonyControl {
         reply: oneshot::Sender<Result<ActiveCallSnapshot, Error>>,
     },
     Hangup {
+        ring_timeout: bool,
+    },
+    /// Hang up the call on `expected_link_id` only. Any other call, and an
+    /// outgoing call still looking for its path, is left as it is; the
+    /// mismatch comes back as an `Error` event.
+    HangupExact {
+        expected_link_id: LinkId,
         ring_timeout: bool,
     },
     SendRawFrames {
@@ -1600,6 +1621,13 @@ impl TelephonyService {
                     }
                 }
                 let commands = self.core.hangup_active(ring_timeout);
+                self.control_commands(commands).await
+            }
+            TelephonyControl::HangupExact {
+                expected_link_id,
+                ring_timeout,
+            } => {
+                let commands = self.core.hangup_exact(expected_link_id, ring_timeout);
                 self.control_commands(commands).await
             }
             TelephonyControl::SendRawFrames { bit_depth, frames } => {

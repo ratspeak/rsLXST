@@ -484,6 +484,34 @@ fn incoming_call_identify_answer_and_hangup_emit_python_ordered_commands() {
 }
 
 #[test]
+fn an_exact_hangup_ends_only_the_call_it_names() {
+    let mut core = TelephonyRuntimeCore::new();
+    let link_id = link(0xA5);
+    assert!(matches!(
+        core.hangup_exact(link_id, false),
+        Err(Error::NoActiveCall)
+    ));
+    core.incoming_link_established(link_id);
+    core.caller_identified(link_id, identity(0xA6)).unwrap();
+
+    assert!(matches!(
+        core.hangup_exact(link(0xFF), false),
+        Err(Error::WrongActiveLink)
+    ));
+    assert_eq!(
+        core.active_call().unwrap().call.status(),
+        SignallingStatus::Ringing
+    );
+
+    let commands = core.hangup_exact(link_id, false).unwrap();
+    assert!(commands.contains(&TelephonyCommand::CallTerminated {
+        link_id,
+        reason: None
+    }));
+    assert!(core.active_call().is_none());
+}
+
+#[test]
 fn answer_admission_is_scoped_to_the_exact_ringing_incoming_link() {
     let mut core = TelephonyRuntimeCore::new();
     let link_id = link(0xA1);
@@ -4748,6 +4776,61 @@ async fn hangup_during_discovery_also_ends_the_active_call() {
     );
     assert!(service.outgoing_discovery.is_none());
     assert!(service.core.active_call().is_none());
+    let (_header, encrypted) = take_outbound(&mut transport_rx);
+    let sent = LxstPacket::decode(&receiver.decrypt(&encrypted).unwrap()).unwrap();
+    assert_eq!(sent.signals, vec![Signal::from(SignallingStatus::Rejected)]);
+    assert!(
+        collect_ready_service_events(&mut events)
+            .iter()
+            .any(|event| matches!(
+                event,
+                TelephonyServiceEvent::CallTerminated { link_id: ended, .. } if *ended == link_id
+            ))
+    );
+}
+
+#[tokio::test]
+async fn an_exact_hangup_for_an_earlier_call_leaves_the_ringing_one() {
+    let (mut service, receiver, link_id, mut transport_rx, mut events) =
+        ringing_incoming_service(16, 32, quiet_config());
+    let _destination_registration = transport_rx.try_recv().unwrap();
+    service.outgoing_discovery = Some(OutgoingDiscoveryState {
+        remote_identity: identity(0xD5),
+        profile: None,
+        mode: None,
+    });
+    let _ = collect_ready_service_events(&mut events);
+
+    assert!(
+        service
+            .handle_control(TelephonyControl::HangupExact {
+                expected_link_id: link(0xEE),
+                ring_timeout: false,
+            })
+            .await
+    );
+    assert_eq!(
+        service.core.active_call().unwrap().call.status(),
+        SignallingStatus::Ringing
+    );
+    assert!(service.outgoing_discovery.is_some());
+    assert!(transport_rx.try_recv().is_err());
+    assert!(
+        collect_ready_service_events(&mut events)
+            .iter()
+            .all(|event| !matches!(event, TelephonyServiceEvent::CallTerminated { .. }))
+    );
+
+    assert!(
+        service
+            .handle_control(TelephonyControl::HangupExact {
+                expected_link_id: link_id,
+                ring_timeout: false,
+            })
+            .await
+    );
+    assert!(service.core.active_call().is_none());
+    assert!(service.outgoing_discovery.is_some());
     let (_header, encrypted) = take_outbound(&mut transport_rx);
     let sent = LxstPacket::decode(&receiver.decrypt(&encrypted).unwrap()).unwrap();
     assert_eq!(sent.signals, vec![Signal::from(SignallingStatus::Rejected)]);

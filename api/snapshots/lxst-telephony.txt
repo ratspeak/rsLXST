@@ -115,6 +115,9 @@ pub lxst_telephony::TelephonyControl::Call::remote_identity: lxst_telephony::Ide
 pub lxst_telephony::TelephonyControl::DisableRemoteModeFollow
 pub lxst_telephony::TelephonyControl::Hangup
 pub lxst_telephony::TelephonyControl::Hangup::ring_timeout: bool
+pub lxst_telephony::TelephonyControl::HangupExact
+pub lxst_telephony::TelephonyControl::HangupExact::expected_link_id: lxst_telephony::LinkId
+pub lxst_telephony::TelephonyControl::HangupExact::ring_timeout: bool
 pub lxst_telephony::TelephonyControl::SendAudioFrames
 pub lxst_telephony::TelephonyControl::SendAudioFrames::frames: alloc::vec::Vec<lxst_core::raw::RawAudioFrame>
 pub lxst_telephony::TelephonyControl::SendAudioFrames::profile: lxst_core::profile::Profile
@@ -319,6 +322,7 @@ pub const fn lxst_telephony::TelephonyRuntimeCore::dialling(&self) -> bool
 pub fn lxst_telephony::TelephonyRuntimeCore::disable_remote_mode_follow(&mut self) -> core::result::Result<(), lxst_telephony::Error>
 pub const fn lxst_telephony::TelephonyRuntimeCore::external_busy(&self) -> bool
 pub fn lxst_telephony::TelephonyRuntimeCore::hangup_active(&mut self, bool) -> core::result::Result<alloc::vec::Vec<lxst_telephony::TelephonyCommand>, lxst_telephony::Error>
+pub fn lxst_telephony::TelephonyRuntimeCore::hangup_exact(&mut self, lxst_telephony::LinkId, bool) -> core::result::Result<alloc::vec::Vec<lxst_telephony::TelephonyCommand>, lxst_telephony::Error>
 pub fn lxst_telephony::TelephonyRuntimeCore::incoming_link_established(&mut self, lxst_telephony::LinkId) -> alloc::vec::Vec<lxst_telephony::TelephonyCommand>
 pub fn lxst_telephony::TelephonyRuntimeCore::line_busy(&self) -> bool
 pub fn lxst_telephony::TelephonyRuntimeCore::link_closed(&mut self, lxst_telephony::LinkId) -> alloc::vec::Vec<lxst_telephony::TelephonyCommand>
