@@ -2391,6 +2391,77 @@ async fn telephony_service_pumps_owned_opus_stream_in_bounded_batches() {
 }
 
 #[tokio::test]
+async fn telephony_service_decodes_a_bounded_number_of_frames_per_packet() {
+    let (sender, receiver) = active_link_pair();
+    let link_id = sender.link_id;
+    let profile = Profile::QualityMedium;
+    let local_identity = Identity::new();
+    let (transport_tx, mut transport_rx) = mpsc::channel(4);
+    let mut endpoint = TelephonyRnsEndpoint::register(transport_tx, &local_identity).unwrap();
+    let _listener_registration = transport_rx.try_recv().unwrap();
+    let (link_event_tx, event_rx) = mpsc::channel(4);
+    endpoint.outgoing_links.insert(
+        link_id,
+        OutgoingLinkState {
+            link: sender,
+            event_rx,
+            endpoint: None,
+        },
+    );
+    let mut core = TelephonyRuntimeCore::new();
+    core.start_outgoing_call(link_id, identity(0xA9), Some(profile))
+        .unwrap();
+    for status in [
+        SignallingStatus::Available,
+        SignallingStatus::Ringing,
+        SignallingStatus::Connecting,
+        SignallingStatus::Established,
+    ] {
+        core.accept_lxst_plaintext(link_id, &packet([Signal::from(status)]))
+            .unwrap();
+    }
+    let (_control_tx, control_rx) = mpsc::channel(1);
+    let (event_tx, mut service_events) = mpsc::channel(16);
+    let mut service = TelephonyService::new(endpoint, core, control_rx, event_tx);
+    let mut encoder = OpusEncoderState::new(profile).unwrap();
+    let frames = (0..media::MAX_FRAMES_PER_PACKET + 4)
+        .map(|_| {
+            encoder
+                .encode_frame(&synthetic_frame_for_profile(profile))
+                .unwrap()
+        })
+        .collect();
+    let plaintext = LxstPacket {
+        signals: Vec::new(),
+        frames,
+    }
+    .encode()
+    .unwrap();
+    let encrypted = receiver.encrypt(&plaintext).unwrap();
+    link_event_tx
+        .try_send(DestinationEvent::InboundPacket {
+            interface_owner: None,
+            raw: Bytes::from(link_data_packet(
+                link_id,
+                rns_wire::context::PacketContext::None,
+                &encrypted,
+            )),
+            interface_id: 1,
+            metrics: PacketMetrics::default(),
+        })
+        .unwrap();
+    assert!(service.drive_ready().await);
+    drop(service);
+    let mut decoded = None;
+    while let Some(event) = service_events.recv().await {
+        if let TelephonyServiceEvent::OpusFramesReceived { frames, .. } = event {
+            decoded = Some(frames.len());
+        }
+    }
+    assert_eq!(decoded, Some(media::MAX_FRAMES_PER_PACKET));
+}
+
+#[tokio::test]
 async fn telephony_service_decodes_inbound_opus_frames_with_call_profile() {
     let (sender, receiver) = active_link_pair();
     let link_id = sender.link_id;
@@ -4243,6 +4314,28 @@ fn native_codec2_rejects_bad_shapes_and_mode_without_poisoning_valid_media() {
         packet.payload[0] = mode;
         assert!(decoder.decode_frame(&packet).is_ok());
     }
+}
+
+#[test]
+fn native_codec2_refuses_a_frame_longer_than_a_second() {
+    let profile = Profile::BandwidthUltraLow;
+    let mut encoder = media::AudioEncoder::new(profile).unwrap();
+    let packet = encoder
+        .encode_frame(&synthetic_frame_for_profile(profile))
+        .unwrap();
+    // 700C: four bytes per 40 ms native frame.
+    let native = packet.payload[1..5].to_vec();
+    let frame = |native_frames: usize| {
+        let mut payload = vec![packet.payload[0]];
+        for _ in 0..native_frames {
+            payload.extend_from_slice(&native);
+        }
+        Frame::new(packet.codec, payload)
+    };
+    let mut decoder = media::ReceiveDecoder::new(profile);
+    assert!(decoder.decode_frame(&frame(25)).is_ok());
+    assert!(decoder.decode_frame(&frame(26)).is_err());
+    assert!(decoder.decode_frame(&frame(65_536)).is_err());
 }
 
 fn upstream_media_vectors() -> serde_json::Value {
