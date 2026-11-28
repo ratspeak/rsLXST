@@ -15,7 +15,7 @@ EXPECTED_PACKAGES = {"lxst-core", "lxst-codec2", "lxst-embedded", "lxst-rns", "l
 EXPECTED_MSRV = "1.89"
 EMBEDDED_MSRV = {"lxst-codec2": "1.87", "lxst-embedded": "1.87"}
 EXPECTED_RETICULUM_VERSION = "1.5.1"
-EXPECTED_RETICULUM_COMMIT = "9d54d8b3b1566775a789b5db5f6c433976089377"
+EXPECTED_RETICULUM_COMMIT = "392dda9d2263cb113c434cb2415ae374a037303f"
 EXPECTED_OPUS_DEPENDENCY = (
     'opus-rs = { version = "=0.1.42", default-features = false, '
     'features = ["heap"] }'
