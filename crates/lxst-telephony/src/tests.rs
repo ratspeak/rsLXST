@@ -4115,6 +4115,63 @@ fn outgoing_keepalive_tick_uses_reliable_initiator_endpoint() {
     );
 }
 
+/// Only a keepalive response is evidence of the callee (Link.py's initiator
+/// drops a request unseen).
+#[test]
+fn outgoing_link_counts_keepalive_responses_not_requests() {
+    let (mut sender, _receiver) = active_link_pair();
+    let link_id = sender.link_id;
+    let silent = Duration::from_secs(30);
+    sender.keepalive.last_inbound = std::time::Instant::now() - silent;
+    let local_identity = Identity::new();
+    let (transport_tx, mut transport_rx) = mpsc::channel(8);
+    let mut endpoint = TelephonyRnsEndpoint::register(transport_tx, &local_identity).unwrap();
+    let _registration = transport_rx.try_recv().unwrap();
+    let (event_tx, event_rx) = mpsc::channel(4);
+    endpoint.outgoing_links.insert(
+        link_id,
+        OutgoingLinkState {
+            link: sender,
+            event_rx,
+            endpoint: None,
+        },
+    );
+    let keepalive = |body: u8| DestinationEvent::InboundPacket {
+        interface_owner: None,
+        raw: Bytes::from(link_data_packet(
+            link_id,
+            rns_wire::context::PacketContext::Keepalive,
+            &[body],
+        )),
+        interface_id: 1,
+        metrics: PacketMetrics::default(),
+    };
+
+    event_tx
+        .try_send(keepalive(rns_link::constants::KEEPALIVE_REQUEST))
+        .unwrap();
+    assert!(endpoint.try_recv_outgoing_event().unwrap().is_none());
+    assert!(
+        endpoint.outgoing_links[&link_id]
+            .link
+            .keepalive
+            .since_inbound()
+            >= silent
+    );
+
+    event_tx
+        .try_send(keepalive(rns_link::constants::KEEPALIVE_RESPONSE))
+        .unwrap();
+    assert!(endpoint.try_recv_outgoing_event().unwrap().is_none());
+    assert!(
+        endpoint.outgoing_links[&link_id]
+            .link
+            .keepalive
+            .since_inbound()
+            < silent
+    );
+}
+
 #[test]
 fn media_backpressure_drops_while_control_uses_reliable_endpoint_fifo() {
     let (sender, _receiver) = active_link_pair();

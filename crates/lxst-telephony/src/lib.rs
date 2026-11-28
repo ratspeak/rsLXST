@@ -3853,9 +3853,12 @@ impl TelephonyRnsEndpoint {
                 state.link.record_rx(body.len());
                 Ok(Some(TelephonyLinkEvent::LinkPacket { link_id, plaintext }))
             }
+            // Link.py's initiator drops a request unseen; only a response counts.
             rns_wire::context::PacketContext::Keepalive => {
-                state.link.record_inbound();
-                state.link.record_rx(body.len());
+                if body.first() != Some(&rns_link::constants::KEEPALIVE_REQUEST) {
+                    state.link.record_inbound();
+                    state.link.record_rx(body.len());
+                }
                 Ok(None)
             }
             _ => Ok(None),
