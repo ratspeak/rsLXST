@@ -6,6 +6,7 @@
 - Packets are decoded at most 15 containers deep instead of rmpv's 512, which overflowed the stack of a debug build.
 - `TelephonyControl::HangupExact` hangs up only the call on `expected_link_id`, as `Answer` answers only its link, so an application turning a caller away can't end a call that started meanwhile. `TelephonyRuntimeCore::hangup_exact` is the core's half. Nothing changes on the wire; exhaustive matches on `TelephonyControl` need the new arm.
 - A caller calling again replaces their own call once it has received nothing for 5 seconds (`TELEPHONY_SILENT_CALL_REPLACE_AFTER`): that call ends here and the new one rings. It used to answer busy until the dead link closed, up to 12 minutes on a slow path. Anyone else still gets busy, and nothing changes on the wire.
+- `request_link_timing` (`TelephonyControl::QueryLinkTiming`) reports a call link's measured round trip and the keepalive interval it set, which decides how long a vanished peer's call lasts. Exhaustive matches on `TelephonyControl` need the new arm.
 
 ## 0.4.0 - 2026-11-13
 

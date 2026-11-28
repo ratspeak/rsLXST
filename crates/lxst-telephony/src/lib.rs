@@ -384,6 +384,13 @@ pub struct ActiveCallSnapshot {
     pub transmit_squelched: bool,
 }
 
+/// An established link's measured round trip and the keepalive interval it set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LinkTiming {
+    pub rtt: Duration,
+    pub keepalive: Duration,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TelephonyRuntimeSnapshot {
     pub external_busy: bool,
@@ -957,6 +964,11 @@ pub enum TelephonyControl {
     DisableRemoteModeFollow,
     SetExternalBusy(bool),
     SetAccessPolicy(CallerAccessPolicy),
+    /// The [`LinkTiming`] of `link_id`, `None` while it has no measured round trip.
+    QueryLinkTiming {
+        link_id: LinkId,
+        reply: oneshot::Sender<Option<LinkTiming>>,
+    },
     Shutdown,
 }
 
@@ -979,6 +991,18 @@ pub async fn request_answer(
         .await
         .map_err(|_| Error::ServiceControlClosed)?;
     result.await.map_err(|_| Error::ServiceControlClosed)?
+}
+
+pub async fn request_link_timing(
+    control_tx: &mpsc::Sender<TelephonyControl>,
+    link_id: LinkId,
+) -> Result<Option<LinkTiming>, Error> {
+    let (reply, result) = oneshot::channel();
+    control_tx
+        .send(TelephonyControl::QueryLinkTiming { link_id, reply })
+        .await
+        .map_err(|_| Error::ServiceControlClosed)?;
+    result.await.map_err(|_| Error::ServiceControlClosed)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1755,6 +1779,10 @@ impl TelephonyService {
             }
             TelephonyControl::SetAccessPolicy(access) => {
                 self.core.set_access_policy(access);
+                Ok(())
+            }
+            TelephonyControl::QueryLinkTiming { link_id, reply } => {
+                let _ = reply.send(self.endpoint.link_timing(&link_id));
                 Ok(())
             }
             TelephonyControl::Shutdown => return false,
@@ -3085,6 +3113,17 @@ impl TelephonyRnsEndpoint {
         };
         let effects = self.execute_commands(&step.commands)?;
         Ok(Some(TelephonyDriveStep { step, effects }))
+    }
+
+    pub fn link_timing(&self, link_id: &LinkId) -> Option<LinkTiming> {
+        let link = self
+            .manager
+            .get_link(link_id)
+            .or_else(|| self.outgoing_links.get(link_id).map(|state| &state.link))?;
+        Some(LinkTiming {
+            rtt: link.rtt?,
+            keepalive: link.keepalive.keepalive_interval,
+        })
     }
 
     pub fn try_pump_reticulum(&mut self) -> bool {

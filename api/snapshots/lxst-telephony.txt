@@ -118,6 +118,9 @@ pub lxst_telephony::TelephonyControl::Hangup::ring_timeout: bool
 pub lxst_telephony::TelephonyControl::HangupExact
 pub lxst_telephony::TelephonyControl::HangupExact::expected_link_id: lxst_telephony::LinkId
 pub lxst_telephony::TelephonyControl::HangupExact::ring_timeout: bool
+pub lxst_telephony::TelephonyControl::QueryLinkTiming
+pub lxst_telephony::TelephonyControl::QueryLinkTiming::link_id: lxst_telephony::LinkId
+pub lxst_telephony::TelephonyControl::QueryLinkTiming::reply: tokio::sync::oneshot::Sender<core::option::Option<lxst_telephony::LinkTiming>>
 pub lxst_telephony::TelephonyControl::SendAudioFrames
 pub lxst_telephony::TelephonyControl::SendAudioFrames::frames: alloc::vec::Vec<lxst_core::raw::RawAudioFrame>
 pub lxst_telephony::TelephonyControl::SendAudioFrames::profile: lxst_core::profile::Profile
@@ -266,6 +269,9 @@ impl lxst_telephony::CallerAccessPolicy
 pub fn lxst_telephony::CallerAccessPolicy::is_allowed(&self, &lxst_telephony::IdentityHash) -> bool
 impl core::default::Default for lxst_telephony::CallerAccessPolicy
 pub fn lxst_telephony::CallerAccessPolicy::default() -> Self
+pub struct lxst_telephony::LinkTiming
+pub lxst_telephony::LinkTiming::keepalive: core::time::Duration
+pub lxst_telephony::LinkTiming::rtt: core::time::Duration
 pub struct lxst_telephony::OutgoingLinkRequest
 impl core::fmt::Debug for lxst_telephony::OutgoingLinkRequest
 pub fn lxst_telephony::OutgoingLinkRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -297,6 +303,7 @@ pub fn lxst_telephony::TelephonyRnsEndpoint::discover_remote_telephony_peer(&sel
 pub async fn lxst_telephony::TelephonyRnsEndpoint::drive_once(&mut self, &mut lxst_telephony::TelephonyRuntimeCore) -> core::result::Result<core::option::Option<lxst_telephony::TelephonyDriveStep>, lxst_telephony::Error>
 pub fn lxst_telephony::TelephonyRnsEndpoint::execute_command(&mut self, &lxst_telephony::TelephonyCommand) -> core::result::Result<lxst_telephony::TelephonyCommandEffect, lxst_telephony::Error>
 pub fn lxst_telephony::TelephonyRnsEndpoint::execute_commands(&mut self, &[lxst_telephony::TelephonyCommand]) -> core::result::Result<alloc::vec::Vec<lxst_telephony::TelephonyCommandEffect>, lxst_telephony::Error>
+pub fn lxst_telephony::TelephonyRnsEndpoint::link_timing(&self, &lxst_telephony::LinkId) -> core::option::Option<lxst_telephony::LinkTiming>
 pub fn lxst_telephony::TelephonyRnsEndpoint::media_drop_count(&self, lxst_telephony::LinkId) -> u64
 pub fn lxst_telephony::TelephonyRnsEndpoint::queue_frames(&mut self, lxst_telephony::LinkId, impl core::iter::traits::collect::IntoIterator<Item = lxst_core::wire::Frame>) -> core::result::Result<usize, lxst_telephony::Error>
 pub fn lxst_telephony::TelephonyRnsEndpoint::queue_raw_frames(&mut self, lxst_telephony::LinkId, lxst_core::wire::RawBitDepth, impl core::iter::traits::collect::IntoIterator<Item = lxst_core::raw::RawAudioFrame>) -> core::result::Result<usize, lxst_telephony::Error>
@@ -388,6 +395,7 @@ pub const lxst_telephony::TELEPHONY_WAIT_TIME: core::time::Duration
 pub fn lxst_telephony::execute_command_with_link(&tokio::sync::mpsc::bounded::Sender<rns_transport::messages::TransportMessage>, &[u8; 64], &rns_identity::identity::Identity, &mut rns_link::link::Link, &lxst_telephony::TelephonyCommand) -> core::result::Result<lxst_telephony::TelephonyCommandEffect, lxst_telephony::Error>
 pub async fn lxst_telephony::prepare_outgoing_link_request(&tokio::sync::mpsc::bounded::Sender<rns_transport::messages::TransportMessage>, lxst_telephony::IdentityHash, u8) -> core::result::Result<lxst_telephony::OutgoingLinkRequest, lxst_telephony::Error>
 pub async fn lxst_telephony::request_answer(&tokio::sync::mpsc::bounded::Sender<lxst_telephony::TelephonyControl>, lxst_telephony::LinkId) -> core::result::Result<lxst_telephony::ActiveCallSnapshot, lxst_telephony::Error>
+pub async fn lxst_telephony::request_link_timing(&tokio::sync::mpsc::bounded::Sender<lxst_telephony::TelephonyControl>, lxst_telephony::LinkId) -> core::result::Result<core::option::Option<lxst_telephony::LinkTiming>, lxst_telephony::Error>
 pub fn lxst_telephony::signalling_packet(lxst_core::wire::Signal) -> lxst_core::wire::LxstPacket
 pub fn lxst_telephony::signalling_packets_from_commands(&[lxst_telephony::TelephonyCommand]) -> alloc::vec::Vec<(lxst_telephony::LinkId, lxst_core::wire::LxstPacket)>
 pub fn lxst_telephony::telephony_destination_hash(&lxst_telephony::IdentityHash) -> [u8; 16]

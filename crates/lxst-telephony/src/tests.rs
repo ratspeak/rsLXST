@@ -862,6 +862,36 @@ async fn only_an_established_call_gives_way_to_its_caller() {
     assert_eq!(core.incoming_link_established(new), busy_and_teardown(new));
 }
 
+#[tokio::test]
+async fn link_timing_control_reports_the_call_links_rtt_and_keepalive() {
+    let (mut service, _receiver, link_id, _link_event_tx, _events) =
+        established_outgoing_service(Profile::DEFAULT, 0x90, 4);
+    let caller_link = &service.endpoint.outgoing_links[&link_id].link;
+    let rtt = caller_link.rtt.expect("the proof measured a round trip");
+    let keepalive = caller_link.keepalive.keepalive_interval;
+    assert_eq!(
+        keepalive,
+        Duration::from_secs(5),
+        "Link.py's floor for a fast link"
+    );
+
+    for (queried, expected) in [
+        (link_id, Some(LinkTiming { rtt, keepalive })),
+        (link(0xEE), None),
+    ] {
+        let (reply, answer) = oneshot::channel();
+        assert!(
+            service
+                .handle_control(TelephonyControl::QueryLinkTiming {
+                    link_id: queried,
+                    reply,
+                })
+                .await
+        );
+        assert_eq!(answer.await.unwrap(), expected);
+    }
+}
+
 #[test]
 fn outgoing_signalling_from_lxst_packets_drives_call_setup() {
     let mut core = TelephonyRuntimeCore::new();
