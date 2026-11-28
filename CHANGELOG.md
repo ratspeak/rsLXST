@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A call decodes at most 8 frames from one received packet, and a Codec2 frame at most one second of audio, so a peer can't expand one large packet into gigabytes of PCM. Python sends one frame per packet, of at most 400 ms.
+- Packets are decoded at most 15 containers deep instead of rmpv's 512, which overflowed the stack of a debug build.
+
 ## 0.4.0 - 2026-11-13
 
 ### Added

@@ -1,10 +1,14 @@
 use rmpv::Value;
-use rmpv::decode::read_value;
+use rmpv::decode::read_value_with_max_depth;
 use rmpv::encode::write_value;
 use thiserror::Error;
 
 pub const FIELD_SIGNALLING: u8 = 0x00;
 pub const FIELD_FRAMES: u8 = 0x01;
+
+/// rmpv spends two depth units per container level; a packet nests three.
+/// rmpv's default (1024) needs over 2 MiB of stack in an unoptimised build.
+const MAX_DECODE_DEPTH: usize = 32;
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum Error {
@@ -147,7 +151,8 @@ impl LxstPacket {
     /// This allocating parser has no packet-size limit; bound input before use.
     /// Codec headers are checked, but encoded audio content is not decoded here.
     pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
-        let value = read_value(&mut &bytes[..]).map_err(|e| Error::Decode(e.to_string()))?;
+        let value = read_value_with_max_depth(&mut &bytes[..], MAX_DECODE_DEPTH)
+            .map_err(|e| Error::Decode(e.to_string()))?;
         Self::from_value(value)
     }
 
@@ -293,6 +298,21 @@ impl RawFrameHeader {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deeply_nested_packet_is_refused_within_a_small_stack() {
+        // {0x01: [[[...]]]}
+        let mut deep = vec![0x81, 0x01];
+        deep.extend(std::iter::repeat_n(0x91, 100_000));
+        deep.push(0xc0);
+        let refused = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(move || matches!(LxstPacket::decode(&deep), Err(Error::Decode(_))))
+            .unwrap()
+            .join()
+            .unwrap();
+        assert!(refused);
+    }
 
     #[test]
     fn codec_header_mapping_matches_python() {

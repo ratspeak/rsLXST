@@ -2265,10 +2265,18 @@ impl TelephonyService {
         }
         let profile = active.call.profile().unwrap_or(Profile::DEFAULT);
         let mut errors = Vec::new();
+        if opus_frames.len() > media::MAX_FRAMES_PER_PACKET {
+            errors.push(Error::Audio(format!(
+                "dropped {} frames past {} in one packet",
+                opus_frames.len() - media::MAX_FRAMES_PER_PACKET,
+                media::MAX_FRAMES_PER_PACKET
+            )));
+        }
         let decoded = {
             let decoder = self.media.opus_decoder_for(active.link_id, profile);
             opus_frames
                 .iter()
+                .take(media::MAX_FRAMES_PER_PACKET)
                 .filter_map(|frame| match decoder.decode_frame(frame) {
                     Ok(frame) => Some(frame),
                     Err(err) => {

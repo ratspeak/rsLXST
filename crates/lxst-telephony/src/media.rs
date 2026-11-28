@@ -94,6 +94,11 @@ impl AudioEncoder {
     }
 }
 const CODEC2_SAMPLE_RATE_HZ: u32 = 8_000;
+/// Longest audio one received frame may decode to: 2.5 times the longest
+/// profile frame (400 ms), so a packet can't expand into gigabytes of PCM.
+const MAX_DECODED_FRAME_MS: usize = 1_000;
+/// Frames decoded from one received packet. Python sends one per packet.
+pub(crate) const MAX_FRAMES_PER_PACKET: usize = 8;
 
 /// Follows the codec and Codec2 mode of each received frame, as Python `LinkSource`
 /// does, and converts the output to the local profile's sample rate and channels.
@@ -158,6 +163,14 @@ impl ReceiveDecoder {
                 self.codec2.len() - 1
             }
         };
+        let native_frames = bytes.len() / mode.bytes();
+        if native_frames * mode.samples()
+            > MAX_DECODED_FRAME_MS * CODEC2_SAMPLE_RATE_HZ as usize / 1_000
+        {
+            return Err(Error::Audio(format!(
+                "Codec2 frame carries {native_frames} native frames, more than {MAX_DECODED_FRAME_MS} ms"
+            )));
+        }
         let codec = &mut self.codec2[index].1;
         // Python decodes every whole native frame in the payload.
         let mut pcm = vec![0i16; mode.samples()];
