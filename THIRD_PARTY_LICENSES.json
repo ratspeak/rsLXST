@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scope": "Adapted Codec2 and all registry third-party normal/build dependencies reachable from rsLXST workspace members across declared targets; dev-only and first-party path packages are excluded.",
-  "cargoLockSha256": "43116e98a2cf8496ab7b06aceafd86cf68d7868b9a44b6c51bab1f4c4308ec68",
+  "cargoLockSha256": "557d076ecb1ad38bbe2b53946aab1bc984a23e7d2fac106f10a9814fa7ed5060",
   "packages": [
     {
       "name": "aes",
@@ -32,13 +32,6 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
-      "name": "base64ct",
-      "version": "1.8.3",
-      "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/formats",
-      "source": "registry+https://github.com/rust-lang/crates.io-index"
-    },
-    {
       "name": "bitflags",
       "version": "2.11.1",
       "license": "MIT OR Apache-2.0",
@@ -48,6 +41,13 @@
     {
       "name": "block-buffer",
       "version": "0.10.4",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/utils",
+      "source": "registry+https://github.com/rust-lang/crates.io-index"
+    },
+    {
+      "name": "block-buffer",
+      "version": "0.12.2",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/RustCrypto/utils",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
@@ -172,15 +172,15 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
-      "name": "const-oid",
-      "version": "0.9.6",
-      "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/formats/tree/master/const-oid",
+      "name": "cpufeatures",
+      "version": "0.2.17",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/utils",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
       "name": "cpufeatures",
-      "version": "0.2.17",
+      "version": "0.3.1",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/RustCrypto/utils",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
@@ -200,8 +200,15 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
+      "name": "crypto-common",
+      "version": "0.2.2",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/traits",
+      "source": "registry+https://github.com/rust-lang/crates.io-index"
+    },
+    {
       "name": "curve25519-dalek",
-      "version": "4.1.3",
+      "version": "5.1.0",
       "license": "BSD-3-Clause",
       "repository": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
@@ -214,13 +221,6 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
-      "name": "der",
-      "version": "0.7.10",
-      "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/formats/tree/master/der",
-      "source": "registry+https://github.com/rust-lang/crates.io-index"
-    },
-    {
       "name": "digest",
       "version": "0.10.7",
       "license": "MIT OR Apache-2.0",
@@ -228,15 +228,22 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
+      "name": "digest",
+      "version": "0.11.3",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/traits",
+      "source": "registry+https://github.com/rust-lang/crates.io-index"
+    },
+    {
       "name": "ed25519",
-      "version": "2.2.3",
+      "version": "3.0.0",
       "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/signatures/tree/master/ed25519",
+      "repository": "https://github.com/RustCrypto/signatures",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
       "name": "ed25519-dalek",
-      "version": "2.2.0",
+      "version": "3.0.0",
       "license": "BSD-3-Clause",
       "repository": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/ed25519-dalek",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
@@ -278,7 +285,7 @@
     },
     {
       "name": "fiat-crypto",
-      "version": "0.2.9",
+      "version": "0.3.0",
       "license": "MIT OR Apache-2.0 OR BSD-1-Clause",
       "repository": "https://github.com/mit-plv/fiat-crypto",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
@@ -379,6 +386,13 @@
       "version": "0.12.1",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/RustCrypto/MACs",
+      "source": "registry+https://github.com/rust-lang/crates.io-index"
+    },
+    {
+      "name": "hybrid-array",
+      "version": "0.4.15",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/hybrid-array",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
@@ -609,13 +623,6 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
-      "name": "pkcs8",
-      "version": "0.10.2",
-      "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/formats/tree/master/pkcs8",
-      "source": "registry+https://github.com/rust-lang/crates.io-index"
-    },
-    {
       "name": "pkg-config",
       "version": "0.3.34",
       "license": "MIT OR Apache-2.0",
@@ -669,6 +676,13 @@
       "version": "0.3.1",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-random/rand",
+      "source": "registry+https://github.com/rust-lang/crates.io-index"
+    },
+    {
+      "name": "rand_core",
+      "version": "0.10.1",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/rust-random/rand_core",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
@@ -778,7 +792,7 @@
     },
     {
       "name": "serde_json",
-      "version": "1.0.149",
+      "version": "1.0.157",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/serde-rs/json",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
@@ -786,6 +800,13 @@
     {
       "name": "sha2",
       "version": "0.10.9",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/RustCrypto/hashes",
+      "source": "registry+https://github.com/rust-lang/crates.io-index"
+    },
+    {
+      "name": "sha2",
+      "version": "0.11.3",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/RustCrypto/hashes",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
@@ -806,9 +827,9 @@
     },
     {
       "name": "signature",
-      "version": "2.2.0",
+      "version": "3.0.0",
       "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/traits/tree/master/signature",
+      "repository": "https://github.com/RustCrypto/traits",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
@@ -830,13 +851,6 @@
       "version": "0.6.3",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/socket2",
-      "source": "registry+https://github.com/rust-lang/crates.io-index"
-    },
-    {
-      "name": "spki",
-      "version": "0.7.3",
-      "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/RustCrypto/formats/tree/master/spki",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
@@ -1198,7 +1212,7 @@
     },
     {
       "name": "x25519-dalek",
-      "version": "2.0.1",
+      "version": "3.0.0",
       "license": "BSD-3-Clause",
       "repository": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/x25519-dalek",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
