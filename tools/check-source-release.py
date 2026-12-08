@@ -182,6 +182,30 @@ if actual_reticulum_commit != EXPECTED_RETICULUM_COMMIT:
         f"expected {EXPECTED_RETICULUM_COMMIT}"
     )
 
+# Before tagging a release, `--release` also requires a published rsReticulum:
+# the pinned commit must carry its annotated vX.Y.Z tag.
+if "--release" in sys.argv[1:]:
+    reticulum_tag = f"v{EXPECTED_RETICULUM_VERSION}"
+    tag = subprocess.run(
+        ["git", "cat-file", "-t", reticulum_tag],
+        cwd=reticulum_root,
+        capture_output=True,
+        text=True,
+    )
+    if tag.returncode != 0:
+        fail(f"rsReticulum {reticulum_tag} is not published; release rsReticulum first, then pin its tag")
+    if tag.stdout.strip() != "tag":
+        fail(f"rsReticulum {reticulum_tag} must be an annotated tag")
+    tagged = subprocess.run(
+        ["git", "rev-list", "-n", "1", reticulum_tag],
+        cwd=reticulum_root,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    if tagged != EXPECTED_RETICULUM_COMMIT:
+        fail(f"rsReticulum pin {EXPECTED_RETICULUM_COMMIT} is not the {reticulum_tag} release ({tagged})")
+
 subprocess.run(
     [sys.executable, "tools/check-api-baseline.py", "--metadata-only"],
     cwd=ROOT,
