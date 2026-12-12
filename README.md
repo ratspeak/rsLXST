@@ -65,8 +65,8 @@ mkdir ratspeak-src
 cd ratspeak-src
 git clone https://github.com/ratspeak/rsReticulum
 git clone https://github.com/ratspeak/rsLXST
-git -C rsReticulum checkout --detach v1.5.0
-git -C rsLXST checkout --detach v0.4.0
+git -C rsReticulum checkout --detach v1.5.3
+git -C rsLXST checkout --detach v0.5.0
 cd rsLXST
 ```
 
