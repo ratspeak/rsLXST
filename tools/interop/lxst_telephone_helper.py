@@ -410,6 +410,20 @@ def configure_callbacks(telephone):
     telephone.set_rejected_callback(rejected)
 
 
+# Interop nodes make and require cheap stamps, with enforcement on: a value-25
+# stamp takes about a minute on one core. LXST_HELPER_STAMPS lines
+# ("key = value;...") override these.
+HARNESS_STAMPS = {"destination_value": "8", "destination_cost": "8", "pr_value": "8", "pr_cost": "8"}
+
+
+def stamps_section() -> str:
+    stamps = dict(HARNESS_STAMPS)
+    for line in filter(None, os.environ.get("LXST_HELPER_STAMPS", "").split(";")):
+        key, _, value = line.partition("=")
+        stamps[key.strip()] = value.strip()
+    return "\n[stamps]\n" + "".join(f"  {key} = {value}\n" for key, value in stamps.items())
+
+
 def setup_reticulum(storage: Path, tcp_role: str, tcp_host: str, tcp_port: int, enable_transport: bool):
     if storage.exists():
         shutil.rmtree(storage)
@@ -417,13 +431,9 @@ def setup_reticulum(storage: Path, tcp_role: str, tcp_host: str, tcp_port: int, 
     config_dir = storage / "rns"
     config_dir.mkdir(parents=True, exist_ok=True)
     (config_dir / "config").write_text(
-        build_rns_config(tcp_role, tcp_host, tcp_port, enable_transport)
-        + ("\n[stamps]\n" + os.environ["LXST_HELPER_STAMPS"].replace(";", "\n") + "\n" if os.environ.get("LXST_HELPER_STAMPS") else ""),
+        build_rns_config(tcp_role, tcp_host, tcp_port, enable_transport) + stamps_section(),
         encoding="utf-8",
     )
-    # Destination stamping opt-in, as before Reticulum 1.6.1 ([stamps] still turns it on):
-    # macOS stamps on one core, and a value-25 stamp takes about a minute there.
-    _RNS.Transport.STAMP_DESTINATIONS = False
 
     loglevel = os.environ.get("LXST_PYTHON_LOGLEVEL")
     if loglevel:

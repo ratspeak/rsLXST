@@ -289,10 +289,10 @@ async fn spawn_rust_actor_and_tcp(
     rns_interface::traits::InterfaceHandle,
     mpsc::Receiver<rns_interface::traits::InterfaceHandle>,
 ) {
-    unstamp_rust_announces();
+    use_harness_stamps();
     let (actor, actor_tx) = TransportActor::new();
     tokio::spawn(actor.run());
-    accept_unstamped_announces(&actor_tx).await;
+    apply_harness_stamps(&actor_tx).await;
 
     let (handle_tx, handle_rx) = mpsc::channel(8);
     let id_gen = Arc::new(AtomicU64::new(9_000));
@@ -318,35 +318,43 @@ async fn spawn_rust_actor_and_tcp_client(
 }
 
 async fn spawn_rust_actor() -> mpsc::Sender<TransportMessage> {
-    unstamp_rust_announces();
+    use_harness_stamps();
     let (actor, actor_tx) = TransportActor::new();
     tokio::spawn(actor.run());
-    accept_unstamped_announces(&actor_tx).await;
+    apply_harness_stamps(&actor_tx).await;
     actor_tx
 }
 
-/// By default a Rust announce waits for its value-25 stamp, seconds to tens of
-/// seconds in a debug build. Only stamping is turned off: a stamp test's
-/// enforcement stays as it configured it.
-fn unstamp_rust_announces() {
+/// Interop nodes make and require cheap stamps, with enforcement on: a 1.6.2
+/// value-25 stamp takes seconds to minutes per announce in a debug build or in
+/// Python. `lxst_telephone_helper.py` uses the same values; a test that sets
+/// its own policy keeps its link-request settings.
+const HARNESS_STAMP_VALUE: f64 = 8.0;
+
+fn harness_stamps(
+    policy: rns_transport::stamps::StampPolicy,
+) -> rns_transport::stamps::StampPolicy {
+    rns_transport::stamps::StampPolicy {
+        stamp_destinations: true,
+        destination_value: HARNESS_STAMP_VALUE,
+        destination_cost: HARNESS_STAMP_VALUE,
+        pr_value: HARNESS_STAMP_VALUE,
+        pr_cost: HARNESS_STAMP_VALUE,
+        ..policy
+    }
+}
+
+fn use_harness_stamps() {
     rns_runtime::destination_stamper::configure(
-        rns_transport::stamps::StampPolicy {
-            stamp_destinations: false,
-            ..rns_runtime::destination_stamper::policy()
-        },
+        harness_stamps(rns_runtime::destination_stamper::policy()),
         None,
     );
 }
 
-/// Upstream 1.6.1 peers send unstamped announces, which a 1.6.2 transport
-/// drops; link-request rules stay as the test configured them.
-async fn accept_unstamped_announces(actor_tx: &mpsc::Sender<TransportMessage>) {
+async fn apply_harness_stamps(actor_tx: &mpsc::Sender<TransportMessage>) {
     actor_tx
         .send(TransportMessage::SetStampPolicy {
-            policy: rns_transport::stamps::StampPolicy {
-                stamps_enforced: false,
-                ..rns_runtime::destination_stamper::policy()
-            },
+            policy: harness_stamps(rns_runtime::destination_stamper::policy()),
         })
         .await
         .unwrap();
@@ -454,8 +462,24 @@ async fn send_rust_telephony_announce(
         .duration_since(UNIX_EPOCH)
         .expect("system clock is after Unix epoch")
         .as_secs_f64();
+    // Stamped as Reticulum 1.6.2 announces are, at the harness value, carrying
+    // the link cost the process policy sets.
+    let material = destination.stamp_material(&identity.get_public_key());
+    let (stamp, value) = rns_identity::stamps::generate_stamp(
+        &material,
+        HARNESS_STAMP_VALUE,
+        0,
+        rns_identity::stamps::NETWORK_STAMP_SIZE,
+        &rns_identity::stamps::StampControl::default(),
+    )
+    .expect("harness stamp cost")
+    .expect("harness stamp found");
+    destination.set_destination_stamp(stamp.try_into().expect("network stamp size"), value);
+    let ext = destination.announce_stamp_ext(rns_runtime::destination_stamper::policy().lr_cost);
+    let time =
+        rns_identity::destination::AnnounceTime::new(now as u64, now).expect("announce time");
     let raw = destination
-        .announce_packet(identity, None, None, false, None, now)
+        .announce_packet_with_ext_at(identity, None, None, false, None, time, ext.as_ref())
         .expect("build Rust Telephone announce");
     actor_tx
         .send(TransportMessage::Outbound(OutboundRequest {
@@ -3466,17 +3490,15 @@ async fn rust_outgoing_call_reaches_an_enforcing_python_telephone() {
     server.read_task.abort();
 }
 
-/// An enforcing Rust telephone answers a Python caller that stamps at its
-/// cost (`lr_cost`, via `always_stamp_lrs` since the Rust announce here
-/// carries no cost) and drops one that does not stamp.
+/// An enforcing Rust telephone answers a Python 1.6.2 caller, which recalls
+/// the link cost the Rust announce carries and stamps its request at it.
+/// Rejecting a request stamped below the cost is covered where both sides are
+/// Rust; a 1.6.2 caller always stamps at the recalled cost.
 #[serial_test::serial(python_lxst_live)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn python_outgoing_call_reaches_an_enforcing_rust_telephone_only_when_stamped() {
+async fn python_outgoing_call_reaches_an_enforcing_rust_telephone_stamped_at_its_cost() {
     // Below 10 upstream grinds in-process; its worker pool deadlocks in this helper.
-    for (rust_lr_cost, python_stamps, expect_ringing) in [
-        (8.0, "always_stamp_lrs = yes;lr_cost = 8", true),
-        (12.5, "", false),
-    ] {
+    for (rust_lr_cost, python_stamps, expect_ringing) in [(8.0, "", true)] {
         let mut policy = rns_transport::stamps::StampPolicy {
             lr_cost: rust_lr_cost,
             ..Default::default()
@@ -3604,6 +3626,7 @@ impl RustRelay {
             dir.join("config"),
             format!(
                 "[reticulum]\n  enable_transport = yes\n  share_instance = no\n\n\
+                 [stamps]\n  destination_value = 8\n  destination_cost = 8\n  pr_value = 8\n  pr_cost = 8\n\n\
                  [logging]\n  loglevel = 4\n\n[interfaces]\n  [[Relay]]\n    \
                  type = TCPServerInterface\n    enabled = yes\n    listen_ip = 127.0.0.1\n    \
                  listen_port = {port}\n"
@@ -3740,7 +3763,7 @@ impl PythonCallPair {
         let caller_ready = caller.wait_event("READY", Duration::from_secs(20));
         for ready in [&callee_ready, &caller_ready] {
             assert_eq!(ready["lxst_version"], "0.6.0");
-            assert_eq!(ready["rns_version"], "1.6.1");
+            assert_eq!(ready["rns_version"], "1.6.2");
             assert_eq!(ready["opus_available"], true, "live voice media needs Opus");
         }
         let callee_destination = callee_ready["destination_hash"]
@@ -3981,7 +4004,7 @@ impl RustCallPair {
         let hub =
             PythonTelephoneHost::spawn_script(&relay_helper_script(), port, "server", true, &[]);
         let ready = hub.wait_event("READY", Duration::from_secs(20));
-        assert_eq!(ready["rns_version"], "1.6.1");
+        assert_eq!(ready["rns_version"], "1.6.2");
         assert_eq!(
             ready["opus_available"], true,
             "upstream TOC vectors need Opus"

@@ -143,7 +143,7 @@ python_pins = {
         "RSLXST_PYTHON_LXST_COMMIT",
         json.loads((ROOT / "tools/reference/lxst_reference_lock.json").read_text())["commit"],
     ),
-    "Reticulum": ("RSLXST_PYTHON_RNS_COMMIT", "cff4d03fdbd6bfb63b765280cd944756ac5cce8d"),
+    "Reticulum": ("RSLXST_PYTHON_RNS_COMMIT", "88bbf939a8e2a3b61f2504d011cfd685c9de290c"),
 }
 for name, (variable, revision) in python_pins.items():
     pin = re.search(rf"^  {variable}: ([0-9a-f]{{40}})$", workflow, re.MULTILINE)
