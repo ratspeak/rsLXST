@@ -292,6 +292,7 @@ async fn spawn_rust_actor_and_tcp(
     unstamp_rust_announces();
     let (actor, actor_tx) = TransportActor::new();
     tokio::spawn(actor.run());
+    accept_unstamped_announces(&actor_tx).await;
 
     let (handle_tx, handle_rx) = mpsc::channel(8);
     let id_gen = Arc::new(AtomicU64::new(9_000));
@@ -320,6 +321,7 @@ async fn spawn_rust_actor() -> mpsc::Sender<TransportMessage> {
     unstamp_rust_announces();
     let (actor, actor_tx) = TransportActor::new();
     tokio::spawn(actor.run());
+    accept_unstamped_announces(&actor_tx).await;
     actor_tx
 }
 
@@ -334,6 +336,20 @@ fn unstamp_rust_announces() {
         },
         None,
     );
+}
+
+/// Upstream 1.6.1 peers send unstamped announces, which a 1.6.2 transport
+/// drops; link-request rules stay as the test configured them.
+async fn accept_unstamped_announces(actor_tx: &mpsc::Sender<TransportMessage>) {
+    actor_tx
+        .send(TransportMessage::SetStampPolicy {
+            policy: rns_transport::stamps::StampPolicy {
+                stamps_enforced: false,
+                ..rns_runtime::destination_stamper::policy()
+            },
+        })
+        .await
+        .unwrap();
 }
 
 async fn attach_rust_tcp_client(

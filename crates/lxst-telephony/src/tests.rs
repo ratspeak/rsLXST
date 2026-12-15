@@ -20,10 +20,15 @@ fn link(byte: u8) -> LinkId {
 
 /// Announces leave at once: by default the process stamper holds them for a
 /// value-25 stamp, seconds in a debug build.
+/// Reticulum 1.6.2 stamps announces and link requests and enforces both;
+/// these fixtures use unstamped ones.
 fn unstamped_announces() {
     rns_runtime::destination_stamper::configure(
         rns_transport::stamps::StampPolicy {
             stamp_destinations: false,
+            stamps_enforced: false,
+            lr_stamps_enforced: false,
+            always_stamp_lrs: false,
             ..rns_runtime::destination_stamper::policy()
         },
         None,
@@ -1406,6 +1411,7 @@ fn rns_endpoint_try_drive_once_executes_step_commands() {
 
 #[test]
 fn rns_endpoint_try_drive_ready_pumps_reticulum_handshake_events() {
+    unstamped_announces();
     let local_identity = Identity::new();
     let (transport_tx, mut transport_rx) = mpsc::channel(16);
     let mut endpoint = TelephonyRnsEndpoint::register(transport_tx, &local_identity).unwrap();
@@ -1922,7 +1928,9 @@ async fn telephony_service_announces_once_after_first_job_interval() {
     service_task.await.unwrap();
 }
 
-#[tokio::test(start_paused = true)]
+/// Retries are spaced past a second: Reticulum 1.6.2 holds back a second
+/// announce from the same second (`Destination.announce`).
+#[tokio::test]
 async fn telephony_service_startup_announce_burst_is_opt_in() {
     unstamped_announces();
     let local_identity = Identity::new();
@@ -1938,7 +1946,7 @@ async fn telephony_service_startup_announce_burst_is_opt_in() {
         TelephonyServiceConfig {
             poll_interval: Duration::from_millis(5),
             announce_interval: None,
-            startup_announce_retry_interval: Some(Duration::from_millis(20)),
+            startup_announce_retry_interval: Some(Duration::from_millis(1100)),
             startup_announce_retries: 2,
             ..TelephonyServiceConfig::default()
         },
@@ -1970,7 +1978,7 @@ async fn telephony_service_startup_announce_burst_is_opt_in() {
     }
 
     assert!(
-        timeout(Duration::from_millis(60), transport_rx.recv())
+        timeout(Duration::from_millis(1500), transport_rx.recv())
             .await
             .is_err(),
         "service should stop startup announces after configured retry count"
