@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scope": "Adapted Codec2 and all registry third-party normal/build dependencies reachable from rsLXST workspace members across declared targets; dev-only and first-party path packages are excluded.",
-  "cargoLockSha256": "9bc2a5f156d7dda740c92b63c07482cf43219ccea26d7536b22cb9417209a562",
+  "cargoLockSha256": "d10e09f86d142b7482af47b05f6eae5b252a5e8574c1b20219d966483d8a45cd",
   "packages": [
     {
       "name": "aes",

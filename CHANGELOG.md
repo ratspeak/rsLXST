@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-16
+
 - Built with rsReticulum 1.6.0, which follows Reticulum 1.6.2's stamp rules: Telephony announces carry a destination stamp, link requests are stamped, and announces from one destination are spaced at least a second apart.
 
 ## 0.5.0 - 2026-12-11

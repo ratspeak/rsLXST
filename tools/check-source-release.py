@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_PACKAGES = {"lxst-core", "lxst-codec2", "lxst-embedded", "lxst-rns", "lxst-telephony"}
 EXPECTED_MSRV = "1.89"
 EMBEDDED_MSRV = {"lxst-codec2": "1.87", "lxst-embedded": "1.87"}
-EXPECTED_RETICULUM_VERSION = "1.5.3"
-EXPECTED_RETICULUM_COMMIT = "11fec6e16e759dbc286339eb4133403d720ad6b5"
+EXPECTED_RETICULUM_VERSION = "1.6.0"
+EXPECTED_RETICULUM_COMMIT = "0b7c207b8b5b0f2430f6d85d5ba90766b712b798"
 EXPECTED_OPUS_DEPENDENCY = (
     'opus-rs = { version = "=0.1.42", default-features = false, '
     'features = ["heap"] }'
