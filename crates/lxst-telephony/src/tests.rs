@@ -874,10 +874,13 @@ async fn link_timing_control_reports_the_call_links_rtt_and_keepalive() {
     let caller_link = &service.endpoint.outgoing_links[&link_id].link;
     let rtt = caller_link.rtt.expect("the proof measured a round trip");
     let keepalive = caller_link.keepalive.keepalive_interval;
-    assert_eq!(
-        keepalive,
-        Duration::from_secs(5),
-        "Link.py's floor for a fast link"
+    // Link.py: the RTT scaled to KEEPALIVE_MAX at KEEPALIVE_MAX_RTT, within its floor and cap.
+    use rns_link::constants::{KEEPALIVE_MAX, KEEPALIVE_MAX_RTT, KEEPALIVE_MIN};
+    let expected = (rtt.as_secs_f64() * (KEEPALIVE_MAX / KEEPALIVE_MAX_RTT))
+        .clamp(KEEPALIVE_MIN, KEEPALIVE_MAX);
+    assert!(
+        (keepalive.as_secs_f64() - expected).abs() < 1e-6,
+        "{keepalive:?} for a {rtt:?} round trip"
     );
 
     for (queried, expected) in [
